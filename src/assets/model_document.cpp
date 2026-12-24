@@ -179,7 +179,7 @@ static ModelDocument load_pokemon_impl(const std::filesystem::path &dump, const 
     decoder.placed_model(model.files[model_child], doc.name, "model/");
     require(!decoder.out.draws.empty(), "Pokemon model has no supported geometry");
     if (shadow_model) {
-        auto shared = SkinnedModel::parse(model.files[0]).joints;
+        auto shared = SkinnedModel::for_playback(model.files[0]).joints;
         for (auto &rig : decoder.out.skeletons) {
             rig.joints = shared;
             rig.tracks.assign(shared.size(), -1);

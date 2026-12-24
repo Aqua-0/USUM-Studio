@@ -35,3 +35,5 @@ target_link_libraries(studio_scene PUBLIC studio_core)
 add_library(studio_map_authoring src/authoring/existing_map_brush.cpp src/authoring/object_export.cpp src/authoring/ground_export.cpp src/authoring/resource_catalog.cpp src/authoring/tile_grid.cpp src/authoring/composition_document.cpp src/authoring/composition_preview.cpp src/authoring/ground_surface.cpp)
 target_link_libraries(studio_map_authoring PUBLIC studio_scene studio_compiler)
 include(cmake/NativeViewport.cmake)
+
+add_subdirectory(plugin)

@@ -35,6 +35,7 @@ struct SkinnedModel {
     std::vector<Joint> joints;
     std::vector<SkinMesh> meshes;
     static SkinnedModel parse(View bytes);
+    static SkinnedModel for_playback(View bytes);
     Bytes rebuild(const std::string &joint = "", std::array<float, 3> offset = {},
                   bool descendants = true) const;
     std::string report() const;

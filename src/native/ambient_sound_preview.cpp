@@ -55,10 +55,14 @@ void AmbientSoundPreview::update(bool active) {
     if (loading_.valid() &&
         loading_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         try {
-            auto clips = loading_.get();
+            auto [library, clips] = loading_.get();
             if (!discard_) {
                 clips_ = std::move(clips);
                 selected_ = 0;
+                if (autoplay_) {
+                    cache_ = std::move(library);
+                    play();
+                }
             }
         } catch (const std::exception &e) {
             if (!discard_)
@@ -103,21 +107,28 @@ void AmbientSoundPreview::update(bool active) {
 }
 void AmbientSoundPreview::draw(const std::filesystem::path &dump, unsigned sound,
                                bool script_reference,
-                               std::shared_ptr<const AudioDocument> library) {
+                               std::shared_ptr<const AudioDocument> library, bool autoplay) {
     ImGui::PushID(int(sound));
     bool selected = sound_ == sound && dump_ == dump;
-    if (!selected)
+    if (!selected) {
         reset();
+        if (dump_ != dump)
+            cache_.reset();
+    }
     ImGui::BeginDisabled(loading_.valid());
-    if ((!selected || clips_.empty()) && ImGui::Button("Preview samples")) {
+    if ((!selected || clips_.empty()) && ImGui::Button(autoplay ? "Preview sound" : "Preview samples")) {
         reset();
         dump_ = dump;
         sound_ = sound;
         discard_ = false;
+        autoplay_ = autoplay;
+        if (autoplay && !library)
+            library = cache_;
         loading_ = std::async(std::launch::async, [dump, sound, script_reference, library] {
             auto audio = library ? library : std::make_shared<const AudioDocument>(dump);
-            return script_reference ? script_sound_samples(*audio, sound)
-                                    : ambient_sound_samples(*audio, sound);
+            auto clips = script_reference ? script_sound_samples(*audio, sound)
+                                          : ambient_sound_samples(*audio, sound);
+            return std::make_pair(std::move(audio), std::move(clips));
         });
         selected = true;
     }
@@ -136,7 +147,7 @@ void AmbientSoundPreview::draw(const std::filesystem::path &dump, unsigned sound
                     }
                 ImGui::EndCombo();
             }
-            if (ImGui::Button(playing_ ? "Stop" : "Play")) {
+            if (ImGui::Button(playing_ ? "Stop" : (autoplay ? "Preview sound" : "Play"))) {
                 if (playing_)
                     stop();
                 else

@@ -87,10 +87,13 @@ const char *effect_resource_kind(EffectResourceKind kind) {
     return names[unsigned(kind)];
 }
 std::vector<EffectResource> load_effect_catalog(const std::filesystem::path &dump,
-                                                std::atomic_bool *cancel) {
+                                                std::atomic_bool *cancel,
+                                                std::optional<unsigned> member) {
     Archive archive(dump / BattleProfile::effects_archive);
     std::vector<EffectResource> out;
-    for (std::size_t i = 0; i < archive.size(); ++i)
+    require(!member || *member < archive.size(), "Battle effect file is outside the archive");
+    const std::size_t end = member ? std::size_t(*member) + 1 : archive.size();
+    for (std::size_t i = member.value_or(0); i < end; ++i)
         for (auto sub : archive.subfiles(i)) {
             require(!cancel || !cancel->load(), "Effect catalog cancelled");
             EffectResource entry;

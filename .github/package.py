@@ -143,7 +143,7 @@ def source(args):
     args.output.mkdir(parents=True, exist_ok=True)
     destination = args.output / "USUMStudio-source.zip"
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as output:
-        for name in ("CMakeLists.txt", "README.md", "LICENSE", ".gitignore", ".gitattributes", "src", "cmake", "resources", "icon", "licenses", "tools/blender", "tools/pawn-release", ".github"):
+        for name in ("CMakeLists.txt", "README.md", "LICENSE", ".gitignore", ".gitattributes", "src", "cmake", "plugin", "resources", "icon", "licenses", "tools/blender", "tools/pawn-release", ".github"):
             path = ROOT / name
             for file in ([path] if path.is_file() else sorted(path.rglob("*"))):
                 if file.is_file() and "__pycache__" not in file.parts:

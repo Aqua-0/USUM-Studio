@@ -12,6 +12,7 @@
 #include "native/map_cursor.h"
 #include "native/camera_editor.h"
 #include "native/collision_editor.h"
+#include "native/sequence_editor.h"
 #include "native/cry_editor.h"
 #include "native/audio_editor.h"
 #include "native/warp_ride_workspace.h"
@@ -661,6 +662,7 @@ int run(SDL_Window *window, int argc, char **argv, studio::ApplicationObserver *
         if (overlay_mode == "interactions")
             renderer.spatial.pick_overlays = true;
     }
+    studio::SequenceEditor sequences;
     studio::CryEditor cry_editor(window);
     studio::AudioEditor audio_editor(window, cry_editor);
     studio::ImageEditor image_editor(window);
@@ -1401,6 +1403,7 @@ int run(SDL_Window *window, int argc, char **argv, studio::ApplicationObserver *
                     preferences.save();
                 }
                 ImGui::EndDisabled();
+                sequences.menu();
                 studio::TutorialWidgets::MenuItem("main", "Map diagnostics", nullptr,
                                                   &show_map_diagnostics);
                 if (studio::TutorialWidgets::MenuItem("main", "Reset this workspace layout"))
@@ -1416,6 +1419,14 @@ int run(SDL_Window *window, int argc, char **argv, studio::ApplicationObserver *
             ImGui::EndMainMenuBar();
         }
         ImGui::PopStyleVar();
+        sequences.update(window, model_workspace);
+        if (int member = sequences.take_effect_request(); member >= 0) {
+            warp_ride_workspace = image_workspace = audio_workspace = camera_workspace = false;
+            collision_workspace = authoring_workspace = studio_workspace = false;
+            model_workspace = true;
+            camera.stop_look(window);
+            models.show_battle_effect(member);
+        }
         if (show_map_diagnostics) {
             ImGui::SetNextWindowSize(ImVec2(680, 360), ImGuiCond_FirstUseEver);
             if (ImGui::Begin("Map diagnostics", &show_map_diagnostics)) {

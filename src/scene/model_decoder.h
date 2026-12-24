@@ -494,7 +494,7 @@ struct ModelDecoder {
             auto ids = model(bytes, name, prefix);
             if (auto motion = skeletal_motions.find(prefix); motion != skeletal_motions.end())
                 try {
-                    auto skin = SkinnedModel::parse(bytes);
+                    auto skin = SkinnedModel::for_playback(bytes);
                     require(skin.meshes.size() == ids.size(), "Skin submesh count mismatch");
                     SceneSkeleton rig;
                     rig.joints = skin.joints;

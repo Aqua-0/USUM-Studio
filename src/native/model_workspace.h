@@ -38,6 +38,9 @@ class ModelWorkspace {
         cry_editor_ = editor;
     }
     void request_leave(std::function<void()> action);
+    void show_battle_effect(unsigned member) {
+        requested_effect_ = member;
+    }
     void battle_preview() {
         pending_battle_ = true;
         settings_editor_.active = true;
@@ -86,7 +89,8 @@ class ModelWorkspace {
     std::array<ProjectBinding, 4> palette_projects_;
     void bind_palette(unsigned profile);
     void browse_effects(bool busy);
-    void refresh_effects();
+    void refresh_effects(std::optional<unsigned> member = {});
+    std::optional<unsigned> requested_effect_, focused_effect_;
     void preview_effect(const EffectResource &resource);
     std::vector<EffectResource> effects_;
     std::future<std::vector<EffectResource>> effects_job_;

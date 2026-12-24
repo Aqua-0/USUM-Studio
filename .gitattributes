@@ -1,1 +1,3 @@
 src/native/shaders/*.sc linguist-language=GLSL
+
+plugin/** text eol=lf

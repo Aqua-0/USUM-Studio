@@ -84,7 +84,7 @@ CryExpansionRouting read_cry_expansion_routing(View code, std::size_t archive_si
                 "Unsupported cry routing branch");
         return std::size_t(destination);
     };
-    for (auto hook : {0x2be1c0u, 0x2be1c4u}) {
+    for (auto hook : {0x2be1c0u, 0x2be1c4u, 0x2bf65cu, 0x2bf660u}) {
         if (hook + 4 > code.size() || (u32(code, hook) >> 24) != 0xea)
             continue;
         auto start = target(hook);
@@ -151,6 +151,8 @@ CryLibrary::CryLibrary(const std::filesystem::path &dump) : archive(dump / CryPr
         return at + CryProfile::table_rows * 20 <= code.size() &&
                u32(code, at + 24) == (4368u << 16) && u32(code, at + 44) == ((4369u << 16) | 5);
     };
+    if (!matches(offset) && matches(offset + 0x2000))
+        offset += 0x2000;
     if (!matches(offset))
         offset -= 4;
     require(matches(offset), "This executable's retail cry table is not supported");

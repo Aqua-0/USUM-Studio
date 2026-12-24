@@ -20,9 +20,10 @@ std::string lowercase(std::string value) {
     return value;
 }
 }
-void ModelWorkspace::refresh_effects() {
+void ModelWorkspace::refresh_effects(std::optional<unsigned> member) {
     if (effects_job_.valid() || job_.valid() || catalog_job_.valid() || library_job_.valid())
         return;
+    focused_effect_ = member;
     effects_.clear();
     effect_selected_ = -1;
     effect_info_.clear();
@@ -40,8 +41,8 @@ void ModelWorkspace::refresh_effects() {
     error_.clear();
     status_ = "Reading battle effects...";
     auto dump = dump_;
-    effects_job_ = std::async(std::launch::async, [this, dump] {
-        return load_effect_catalog(dump, &cancel_);
+    effects_job_ = std::async(std::launch::async, [this, dump, member] {
+        return load_effect_catalog(dump, &cancel_, member);
     });
 }
 void ModelWorkspace::preview_effect(const EffectResource &resource) {
@@ -110,7 +111,16 @@ void ModelWorkspace::preview_effect(const EffectResource &resource) {
 }
 void ModelWorkspace::browse_effects(bool busy) {
     ImGui::BeginDisabled(busy || dump_.empty());
-    if (TutorialWidgets::Button("battle_effect_browser", "Refresh effects"))
+    if (focused_effect_) {
+        ImGui::Text("Battle effect %u", *focused_effect_);
+        ImGui::SameLine();
+        if (ImGui::Button("Show all effects")) {
+            search_[0] = 0;
+            effect_kind_ = 0;
+            refresh_effects();
+            busy = true;
+        }
+    } else if (TutorialWidgets::Button("battle_effect_browser", "Refresh effects"))
         refresh_effects();
     ImGui::EndDisabled();
     if (busy)

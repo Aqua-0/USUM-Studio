@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "assets/model_document.h"
 namespace studio {
 enum class EffectResourceKind {
@@ -21,7 +22,8 @@ struct EffectResource {
 };
 const char *effect_resource_kind(EffectResourceKind kind);
 std::vector<EffectResource> load_effect_catalog(const std::filesystem::path &dump,
-                                                std::atomic_bool *cancel = nullptr);
+                                                std::atomic_bool *cancel = nullptr,
+                                                std::optional<unsigned> member = {});
 Bytes read_effect_resource(const std::filesystem::path &dump, const EffectResource &resource);
 ModelDocument load_effect_model(const std::filesystem::path &dump, std::size_t member,
                                 unsigned subfile, const std::vector<std::size_t> &selected = {},

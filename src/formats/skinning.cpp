@@ -106,11 +106,13 @@ std::map<unsigned, std::array<float, 4>> fixed_attributes(View stream) {
 }
 
 }
-SkinnedModel SkinnedModel::parse(View bytes) {
+static SkinnedModel read_skin(View bytes, bool playback) {
     SkinnedModel out;
     out.model = Model::parse(bytes);
     const auto &m = out.model;
-    require(m.bones <= 255, "Editable model profile supports at most 255 joints");
+    // Only palette indices are bytes. Extra animation joints can still parent a visible bone.
+    require(m.bones <= (playback ? 4096u : 255u),
+            playback ? "Too many animation joints" : "Editable model profile supports at most 255 joints");
     bool identity_transform = true, unset_transform = true;
     for (unsigned i = 0; i < 16; ++i) {
         auto value = f32(bytes, m.bounds_offset + 32 + 4 * i);
@@ -341,6 +343,9 @@ SkinnedModel SkinnedModel::parse(View bytes) {
                     }
                     require(mode == 0 || std::abs(sum - 1) < 1e-5f,
                             "Skin weights do not sum to one");
+                    // Imported rigid sections can have normalized weights across several slots.
+                    if (playback && v.weights[0] < .999f)
+                        v.rigid = false;
                     if (v.rigid)
                         require(v.weights[0] > .999f, "Rigid submesh has blended weights");
                     v.bind_position = v.position;
@@ -360,5 +365,11 @@ SkinnedModel SkinnedModel::parse(View bytes) {
             require(pos <= b.size(), "Geometry extends beyond mesh section");
         }
     return out;
+}
+SkinnedModel SkinnedModel::parse(View bytes) {
+    return read_skin(bytes, false);
+}
+SkinnedModel SkinnedModel::for_playback(View bytes) {
+    return read_skin(bytes, true);
 }
 }

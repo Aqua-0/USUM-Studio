@@ -1,3 +1,5 @@
+#include "assets/battle_profile.h"
+#include "formats/battle_sequence.h"
 #include "assets/character_registration.h"
 #include "assets/battle_model_addition.h"
 #include "assets/battle_effects.h"
@@ -270,6 +272,17 @@ ProjectBuildResult stage_editor_project(const ProjectBuild &build) {
 }
 void export_project_edit(const ProjectEdit &e, const std::filesystem::path &source,
                          const std::filesystem::path &file, const std::filesystem::path &output) {
+    if (e.kind == "battle-sequence") {
+        const auto data = read_file(file);
+        require(sequence::Sequence::decode(data).encode() == data, "Invalid battle sequence");
+        const auto path = BattleProfile::sequences_archive;
+        Archive archive(source / path);
+        std::size_t index = 0;
+        std::istringstream input(e.parameters);
+        require(input >> index && input.eof() && index < archive.size(), "Invalid sequence index");
+        archive.export_to(output / path, {{index, data}});
+        return;
+    }
     auto patch = text(read_file(file));
     std::istringstream args(e.parameters);
     unsigned area = 0;

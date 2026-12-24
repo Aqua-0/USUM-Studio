@@ -1,0 +1,18 @@
+Author: USUM Sequence Preview project
+
+Version:
+    Major: 0
+    Minor: 2
+    Revision: 41
+
+Targets:
+    - 0x001b5000
+    - 0x001b5100
+
+Title: USUM Sequence Preview
+
+Compatibility: Any
+
+MemorySize: 5MiB
+
+UsePrivateMemory: false

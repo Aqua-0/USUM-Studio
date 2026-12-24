@@ -125,6 +125,10 @@ void ModelWorkspace::poll() {
         try {
             effects_ = effects_job_.get();
             status_ = std::to_string(effects_.size()) + " effect resources available";
+            if (focused_effect_ && !requested_effect_ && !effects_.empty()) {
+                effect_selected_ = 0;
+                preview_effect(effects_.front());
+            }
         } catch (const std::exception &e) {
             error_ = e.what();
             status_ = "Effect catalog could not be loaded";
@@ -326,6 +330,19 @@ void ModelWorkspace::browse(const char *dump, const ArchiveSources &archives) {
                 clothing_job_.valid() || effects_job_.valid();
     bool stale =
         dump_ != std::filesystem::u8path(dump) || archive_sources_.pokemon != archives.pokemon;
+    if (!busy && *dump && requested_effect_) {
+        category_ = 8;
+        chosen_ = -1;
+        search_[0] = 0;
+        effect_kind_ = 0;
+        dump_ = std::filesystem::u8path(dump);
+        archive_sources_ = archives;
+        refresh_requested_ = false;
+        refresh_effects(requested_effect_);
+        requested_effect_.reset();
+        busy = true;
+        stale = false;
+    }
     if (!busy && *dump && (stale || refresh_requested_)) {
         refresh_requested_ = false;
         search_[0] = 0;
