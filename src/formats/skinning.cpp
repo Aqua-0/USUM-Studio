@@ -1,4 +1,5 @@
 #include "formats/bone_palette.h"
+#include "formats/material_header.h"
 #include "formats/skinning.h"
 #include <algorithm>
 #include <cmath>
@@ -110,6 +111,7 @@ static SkinnedModel read_skin(View bytes, bool playback) {
     SkinnedModel out;
     out.model = Model::parse(bytes);
     const auto &m = out.model;
+    auto sprites = point_sprite_materials(m);
     // Only palette indices are bytes. Extra animation joints can still parent a visible bone.
     require(m.bones <= (playback ? 4096u : 255u),
             playback ? "Too many animation joints" : "Editable model profile supports at most 255 joints");
@@ -192,6 +194,7 @@ static SkinnedModel read_skin(View bytes, bool playback) {
             }
             struct Data {
                 SkinMesh mesh;
+                bool points;
                 std::size_t vertices, indices, vbytes, ibytes;
             };
             std::vector<Data> data;
@@ -204,6 +207,7 @@ static SkinnedModel read_skin(View bytes, bool playback) {
                 auto mat = text(slice(b, pos + 8, length));
                 require(std::find(m.names[2].begin(), m.names[2].end(), mat) != m.names[2].end(),
                         "Submesh material is missing");
+                d.points = sprites.contains(mat);
                 pos += 8 + length;
                 d.mesh.palette_offset = section.offset + pos;
                 auto palette_count = slice(b, pos, 32)[0];
@@ -268,7 +272,8 @@ static SkinnedModel read_skin(View bytes, bool playback) {
                     if (c.reg == 0x25e && (c.mask & 8))
                         require((c.value >> 28) == 0, "Skinned profile requires triangle lists");
                 }
-                require(draw_count == d.indices && d.indices % 3 == 0, "Index draw count mismatch");
+                require(draw_count == d.indices && (d.points || d.indices % 3 == 0),
+                        "Index draw count mismatch");
                 for (std::size_t vi = 0; vi < d.vertices; ++vi) {
                     auto attributes = fixed;
                     SkinVertex v;
@@ -357,7 +362,9 @@ static SkinnedModel read_skin(View bytes, bool playback) {
                 for (std::size_t i = 0; i < d.indices; ++i) {
                     auto index = wide ? u16(ib, i * 2) : ib[i];
                     require(std::size_t(index) < d.vertices, "Triangle index exceeds vertex count");
-                    d.mesh.indices.push_back(static_cast<std::uint16_t>(index));
+                    // Skin the sprite centers, but keep them out of triangle editing.
+                    if (!d.points)
+                        d.mesh.indices.push_back(static_cast<std::uint16_t>(index));
                 }
                 pos += d.ibytes;
                 out.meshes.push_back(std::move(d.mesh));

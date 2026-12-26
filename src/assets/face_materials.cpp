@@ -1,4 +1,5 @@
 #include "assets/face_materials.h"
+#include "formats/material_header.h"
 #include <algorithm>
 #include <array>
 namespace studio {
@@ -20,6 +21,7 @@ struct Group {
 };
 std::vector<Group> read_groups(View bytes) {
     auto model = Model::parse(bytes);
+    auto sprites = point_sprite_materials(model);
     std::vector<Group> groups;
     std::size_t index = 0;
     for (auto &section : model.sections)
@@ -53,7 +55,8 @@ std::vector<Group> read_groups(View bytes) {
                 part.vertex_count = u32(data, p);
                 part.index_count = u32(data, p + 4);
                 require(part.vertex_count > 0 && part.vertex_count <= 65536 &&
-                            part.index_count < 1000000 && part.index_count % 3 == 0,
+                            part.index_count < 1000000 &&
+                            (sprites.contains(part.material) || part.index_count % 3 == 0),
                         "Invalid face counts");
                 p += 16;
                 auto descriptor = slice(data, start, p - start);
@@ -82,12 +85,14 @@ std::vector<Group> read_groups(View bytes) {
                                 "Material assignment requires triangle lists");
                 }
                 require(count, "Missing face draw count");
+                bool points = sprites.contains(part.material);
                 for (unsigned i = 0; i < part.index_count; ++i) {
                     auto vertex = part.wide ? u16(ib, i * 2) : slice(ib, i, 1)[0];
                     require(vertex < part.vertex_count, "Face references a missing vertex");
-                    part.triangles.push_back(std::uint16_t(vertex));
+                    if (!points)
+                        part.triangles.push_back(std::uint16_t(vertex));
                 }
-                part.selected.resize(part.index_count / 3, false);
+                part.selected.resize(part.triangles.size() / 3, false);
             }
             auto tail = slice(data, p, data.size() - p);
             group.tail.assign(tail.begin(), tail.end());
@@ -145,6 +150,8 @@ void set_indices(Part &part) {
     put32(part.descriptor, part.palette + 44, narrow(part.indices.size()));
 }
 bool can_join(const Part &a, const Part &b) {
+    if (a.triangles.empty() || b.triangles.empty())
+        return false;
     if (a.material != b.material || a.vertices != b.vertices || a.commands[0] != b.commands[0] ||
         a.commands[1] != b.commands[1] || a.vertex_count != b.vertex_count)
         return false;
@@ -172,6 +179,8 @@ FaceMaterialEdit assign_face_material(View bytes, const MaterialFaces &faces,
     require(std::find(model.names[2].begin(), model.names[2].end(), material) !=
                 model.names[2].end(),
             "Choose an existing material in this model");
+    require(!point_sprite_materials(model).contains(material),
+            "Point sprite materials cannot be assigned to faces");
     auto groups = read_groups(bytes);
     std::size_t total = 0;
     for (auto &group : groups)

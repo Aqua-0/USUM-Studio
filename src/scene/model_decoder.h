@@ -3,6 +3,7 @@
 #include "scene/player_assets.h"
 #include "field/area.h"
 #include "formats/compression.h"
+#include "formats/material_header.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -92,20 +93,13 @@ struct ModelDecoder {
         for (const auto &section : m.sections)
             if (section.kind == "material") {
                 auto b = slice(bytes, section.offset, section.size);
-                std::size_t p = 16;
-                auto string = [&]() {
-                    auto n = slice(b, p + 4, 1)[0];
-                    auto s = text(slice(b, p + 5, n));
-                    p += 5 + n;
-                    return s;
-                };
+                auto header = read_material_header(b);
                 SceneMaterial mat;
                 mat.resource_scope = prefix;
-                mat.name = string();
-                string();
-                mat.vertex_shader = string();
-                mat.fragment_shader = string();
-                auto metadata = p;
+                mat.name = header.name;
+                mat.vertex_shader = header.vertex_shader;
+                mat.fragment_shader = header.fragment_shader;
+                auto metadata = header.metadata;
                 std::array<MaterialColor, 6> constants{};
                 std::array<unsigned, 6> assignments{};
                 for (unsigned i = 0; i < 6; ++i) {
@@ -126,9 +120,9 @@ struct ModelDecoder {
                 mat.id_edge_enabled = u32(b, metadata + 76) != 0;
                 mat.edge_id = u32(b, metadata + 80);
                 mat.edge_alpha_mask = std::int32_t(u32(b, metadata + 108));
-                auto vertex_type = u32(b, metadata + 148);
+                auto vertex_type = header.vertex_type;
                 mat.object_space_normals = vertex_type == 1 || vertex_type == 2;
-                mat.point_sprites = vertex_type == 4;
+                mat.point_sprites = header.point_sprites();
                 mat.height_tint = vertex_type == 8;
                 mat.screen_refraction = vertex_type == 16394;
                 mat.generated_lighting_color = vertex_type == 1 || vertex_type == 2 ||
@@ -151,12 +145,12 @@ struct ModelDecoder {
                     shader = shaders.find("terrain/" + mat.fragment_shader);
                 auto combined = shader == shaders.end() ? std::map<unsigned, std::uint32_t>{}
                                                         : shader->second.registers;
-                p += 168;
+                auto p = metadata + 168;
                 mat.texture_count = u32(b, p);
                 p += 4;
                 require(mat.texture_count <= 3, "Too many material texture units");
                 for (unsigned unit = 0; unit < mat.texture_count; ++unit) {
-                    auto tex = string();
+                    auto tex = read_material_string(b, p);
                     auto slot = slice(b, p, 42)[0];
                     require(slot < 3, "Invalid texture unit");
                     mat.texture_inputs[slot] = prefix + tex;
@@ -383,7 +377,10 @@ struct ModelDecoder {
                         if (c.reg == 0x25e && (c.mask & 8))
                             primitive = c.value >> 28;
                     }
-                    require(primitive == 0 && r.ic % 3 == 0 && draw_count == r.ic,
+                    require(materials.contains(r.mat), "Missing scene material");
+                    auto material = materials.at(r.mat);
+                    bool sprites = out.materials[material].point_sprites;
+                    require(primitive == 0 && (sprites || r.ic % 3 == 0) && draw_count == r.ic,
                             "Scene geometry needs triangle lists");
                     require(r.ic * (wide ? 2 : 1) <= ib.size(), "Truncated scene indices");
                     SceneDraw draw;
@@ -391,8 +388,7 @@ struct ModelDecoder {
                     draw.mesh = text(slice(b, 20, 64));
                     draw.scope = prefix;
                     draw.name = name + " / " + text(slice(b, 20, 64)) + " / " + std::to_string(i);
-                    require(materials.contains(r.mat), "Missing scene material");
-                    draw.material = materials.at(r.mat);
+                    draw.material = material;
                     for (std::size_t v = 0; v < r.vc; ++v) {
                         SceneVertex vertex{};
                         vertex.color = 0xffffffff;
@@ -471,7 +467,8 @@ struct ModelDecoder {
                         require(index < r.vc, "Scene index out of range");
                         draw.indices.push_back(std::uint16_t(index));
                     }
-                    complete_normals(draw);
+                    if (!sprites)
+                        complete_normals(draw);
                     if (!out.materials[draw.material].object_space_normals &&
                         out.materials[draw.material].bump.mode == 1 &&
                         std::any_of(draw.vertices.begin(), draw.vertices.end(), [](const auto &v) {
